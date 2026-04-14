@@ -1,0 +1,198 @@
+openapi: 3.0.0
+info:
+  title: PrimeTradeAI API
+  description: Scalable REST API with Authentication & Role-Based Access
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [USER, ADMIN] }
+    
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [TODO, IN_PROGRESS, DONE] }
+        priority: { type: string, enum: [LOW, MEDIUM, HIGH] }
+        user: { type: string }
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string }
+                password: { type: string }
+                role: { type: string, enum: [USER, ADMIN] }
+      responses:
+        201: { description: Success }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login to get Access + Refresh JWTs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        200:
+          description: Success
+          content:
+            application/json:
+              example:
+                accessToken: "eyJ..."
+                refreshToken: "a7b..."
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Get a new Access Token using a Refresh Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        200: { description: Success }
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List tasks (Admins see all, Users see own)
+      security: [{ bearerAuth: [] }]
+      responses:
+        200:
+          description: List of tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Task' }
+    post:
+      tags: [Tasks]
+      summary: Create a new task
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+                description: { type: string }
+                status: { type: string, enum: [TODO, IN_PROGRESS, DONE] }
+                priority: { type: string, enum: [LOW, MEDIUM, HIGH] }
+      responses:
+        201: { description: Created }
+
+  /tasks/{id}:
+    get:
+      tags: [Tasks]
+      summary: Get task details
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Success }
+    put:
+      tags: [Tasks]
+      summary: Update task status or details
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                status: { type: string }
+      responses:
+        200: { description: Success }
+    delete:
+      tags: [Tasks]
+      summary: Delete a task
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        200: { description: Success }
+
+  /users:
+    get:
+      tags: [Admin]
+      summary: List all users (Admin Only)
+      security: [{ bearerAuth: [] }]
+      responses:
+        200: { description: List of users }
+
+  /users/{id}/role:
+    put:
+      tags: [Admin]
+      summary: Change user role (Admin Only)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [USER, ADMIN] }
+      responses:
+        200: { description: Role updated }
